@@ -1,3 +1,5 @@
+<img width="534" height="226" alt="image" src="https://github.com/user-attachments/assets/a386d0f0-a330-4dbf-84ba-b8fa9b88f9ca" />
+
 # VU Meter
 
 A stereo, vintage-style VU meter for Ableton Live, built with Max for Live.
