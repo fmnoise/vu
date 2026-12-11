@@ -6,6 +6,7 @@ Signal flow per channel:
   (two cascaded 45 ms one-poles = critically damped needle, ~300 ms to 99 %,
    average-responding and scaled to read RMS on a sine, like a real VU meter)
   plugin~ -> peakamp~ 16 -> jsui (peak LED, always on the real L/R signal)
+HOLD menu: max-hold needle off / hold time / infinite; click a meter to reset it.
 M/S mode: M = (L + R) / 2, S = (L - R) / 2, chosen by the MODE tab.
 Audio is passed through untouched.
 
@@ -21,11 +22,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "VU Meter.amxd")
 JS_NAME = "vu_meter.js"
 
-# REF values come from vu_meter.js (single source of truth: the menu sends an index into it)
-_m = re.search(r"var REFS = \[([^\]]*)\];", open(os.path.join(HERE, JS_NAME), encoding="utf-8").read())
-if not _m:
-    raise SystemExit(f"cannot find 'var REFS = [...]' in {JS_NAME}")
-REFS = [int(v) for v in _m.group(1).split(",")]
+# REF and HOLD values come from vu_meter.js (single source of truth: the menus send an
+# index into these lists)
+_JS = open(os.path.join(HERE, JS_NAME), encoding="utf-8").read()
+
+
+def js_int_list(name):
+    m = re.search(r"var " + name + r" = \[([^\]]*)\];", _JS)
+    if not m:
+        raise SystemExit(f"cannot find 'var {name} = [...]' in {JS_NAME}")
+    return [int(v) for v in m.group(1).split(",")]
+
+
+def hold_label(ms):
+    return "Off" if ms == 0 else ("\u221e" if ms < 0 else f"{ms / 1000:g} s")
+
+
+REFS = js_int_list("REFS")
+HOLDS = js_int_list("HOLD_MS")
 
 DEVICE_W = 440
 JSUI_H = 136
@@ -69,7 +83,8 @@ box("obj-bg", "panel", [700, 20, 120, 40],
     border=0, rounded=0, mode=0, numinlets=1, numoutlets=0, ignoreclick=1)
 
 box("obj-jsui", "jsui", [40, 460, DEVICE_W, JSUI_H],
-    filename=JS_NAME, numinlets=1, numoutlets=1, outlettype=[""], ignoreclick=1,
+    filename=JS_NAME, numinlets=1, numoutlets=1, outlettype=[""],
+    ignoreclick=0,  # click on a meter resets the hold needles
     border=0, presentation=1, presentation_rect=[0, 0, DEVICE_W, JSUI_H],
     parameter_enable=0)
 
@@ -170,10 +185,11 @@ label("obj-lref", "REF", [8, BY + 2, 30, 18], [580, 330, 40, 18])
 menu("obj-ref", "Ref", [f"{r} dBFS" for r in REFS], 0,
      # live.menu is always 15 px tall: centre it on the 20 px tabs
      [38, BY + 3, 82, 15], [580, 360, 90, 15])
-label("obj-lmode", "MODE", [136, BY + 2, 42, 18], [800, 330, 40, 18])
-tab("obj-mode", "Mode", ["L/R", "M/S"], 0, [178, BY, 100, 20], [800, 360, 100, 20])
-label("obj-lpk", "PEAK", [294, BY + 2, 38, 18], [580, 400, 40, 18])
-tab("obj-peak", "Peak", ["On", "Off"], 0, [332, BY, 100, 20], [580, 430, 128, 20])
+label("obj-lhold", "HOLD", [134, BY + 2, 38, 18], [580, 400, 40, 18])
+menu("obj-hold", "Hold", [hold_label(ms) for ms in HOLDS], 0,
+     [172, BY + 3, 62, 15], [580, 430, 70, 15])
+label("obj-lmode", "MODE", [252, BY + 2, 42, 18], [800, 330, 40, 18])
+tab("obj-mode", "Mode", ["L/R", "M/S"], 0, [294, BY, 138, 20], [800, 360, 100, 20])
 
 # MODE: index 0/1 -> selector~ input 1/2, and tell the display
 obj("obj-mode1", "+ 1", [800, 390, 40, 22], 2, ["int"])
@@ -185,15 +201,15 @@ wire("obj-mode", 0, "obj-pmode", 0)
 wire("obj-pmode", 0, "obj-jsui", 0)
 
 obj("obj-pref", "prepend ref", [580, 390, 80, 22], 1, [""])
-obj("obj-ppeak", "prepend peak", [580, 455, 80, 22], 1, [""])
+obj("obj-phold", "prepend hold", [580, 455, 80, 22], 1, [""])
 wire("obj-ref", 0, "obj-pref", 0)
-wire("obj-peak", 0, "obj-ppeak", 0)
+wire("obj-hold", 0, "obj-phold", 0)
 wire("obj-pref", 0, "obj-jsui", 0)
-wire("obj-ppeak", 0, "obj-jsui", 0)
+wire("obj-phold", 0, "obj-jsui", 0)
 
 # jsui asks for the current parameter values after every (re)load: bang makes each
 # live.* object output its value again
-for target in ("obj-ref", "obj-mode", "obj-peak"):
+for target in ("obj-ref", "obj-mode", "obj-hold"):
     wire("obj-jsui", 0, target, 0)
 
 patcher = {"patcher": {

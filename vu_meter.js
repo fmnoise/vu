@@ -4,12 +4,13 @@
 //   vu <ch> <float>   - ballistics-filtered level (RMS-equivalent, linear) for channel 0/1
 //   pk <ch> <float>   - sample peak (linear) for channel 0/1
 //   ref <index>       - index into REFS: -18 / -14 / -12 / -8 / -4 / 0 dBFS  (0 VU reference, sine peak)
-//   peak <index>      - 0: peak LED on, 1: peak LED off
 //   mode <index>      - 0: L/R, 1: M/S (the patch switches the metered signals)
+//   hold <index>      - index into HOLD_MS: max-hold needle off / hold time / infinite
+// Click on a meter to reset the hold needles.
 // Peak LED: lights when the sample peak reaches -1 dBFS, independent of REF.
 // Peaks are always measured on the real L/R signal; in M/S mode both LEDs light together.
 // Outlet 0 sends "bang" right after the script (re)loads; the patch routes it to the
-// REF / MODE / PEAK parameters so they report their current values again.
+// REF / MODE / HOLD parameters so they report their current values again.
 
 autowatch = 1;
 inlets = 1;
@@ -21,12 +22,14 @@ mgraphics.autofill = 0;
 
 // Single source of truth: build_amxd.py reads this line to build the REF menu.
 var REFS = [-18, -14, -12, -8, -4, 0];
+// Single source of truth for the HOLD menu (read by build_amxd.py): 0 = off, -1 = infinite.
+var HOLD_MS = [0, 1000, 3000, 10000, -1];
+var HOLD_RELEASE_MS = 150;   // after the hold time the hold needle falls back with this time constant
 var PEAK_THRESH_DB = -1.0;   // LED lights when sample peak reaches this (dBFS)
 var PEAK_HOLD_MS = 900;      // LED fully lit time
 var PEAK_FADE_MS = 400;      // then fades out
 
 var refDb = -18;
-var peakOn = 1;
 var level = [0, 0];
 var peakTime = [-1e9, -1e9];
 var lastVu = 0;               // time of the last vu message
@@ -46,6 +49,10 @@ var C_INK = [0.10, 0.08, 0.06, 1];
 var C_RED = [0.80, 0.12, 0.09, 1];
 var CHANNELS = [["L", "R"], ["M", "S"]];
 var msMode = 0;
+var holdMs = 0;               // 0 = off, -1 = infinite, else hold time in ms
+var holdLv = [0, 0];          // held maximum level per channel (same units as level)
+var holdTime = [0, 0];        // when the current maximum was reached
+var lastHoldUpdate = 0;
 
 function isNum(v) { return typeof v === "number" && !isNaN(v); }
 
@@ -53,8 +60,38 @@ function vu(ch, v) {
     if ((ch !== 0 && ch !== 1) || !isNum(v)) return;
     level[ch] = v > 0 ? v : 0;
     lastVu = new Date().getTime();
-    if (ch === 1) mgraphics.redraw();
+    if (ch === 1) {
+        updateHold(lastVu);
+        mgraphics.redraw();
+    }
 }
+
+// Track the maximum needle level; release it after holdMs (never when infinite).
+function updateHold(now) {
+    var dt = now - lastHoldUpdate;
+    lastHoldUpdate = now;
+    if (holdMs === 0) return;
+    var fall = Math.exp(-Math.max(0, Math.min(dt, 200)) / HOLD_RELEASE_MS);
+    for (var ch = 0; ch < 2; ch++) {
+        if (level[ch] >= holdLv[ch]) {
+            holdLv[ch] = level[ch];
+            holdTime[ch] = now;
+        } else if (holdMs > 0 && now - holdTime[ch] > holdMs) {
+            holdLv[ch] = Math.max(level[ch], holdLv[ch] * fall);
+        }
+    }
+}
+
+function resetHold() {
+    var now = new Date().getTime();
+    for (var ch = 0; ch < 2; ch++) {
+        holdLv[ch] = level[ch];
+        holdTime[ch] = now;
+    }
+    mgraphics.redraw();
+}
+
+function onclick() { resetHold(); }
 
 function pk(ch, v) {
     if ((ch !== 0 && ch !== 1) || !isNum(v)) return;
@@ -71,16 +108,17 @@ function ref(i) {
     mgraphics.redraw();
 }
 
-function peak(i) {
-    if (!isNum(i)) return;
-    peakOn = (i == 0) ? 1 : 0;
-    mgraphics.redraw();
-}
-
 function mode(i) {
     if (!isNum(i)) return;
     msMode = (i == 1) ? 1 : 0;
-    mgraphics.redraw();
+    resetHold();   // the meters now show different signals
+}
+
+function hold(i) {
+    if (!isNum(i)) return;
+    i = Math.max(0, Math.min(HOLD_MS.length - 1, Math.floor(i)));
+    holdMs = HOLD_MS[i];
+    resetHold();
 }
 
 function bang() { mgraphics.redraw(); }
@@ -96,6 +134,11 @@ function tick() {
         if (level[ch] < 1e-4) level[ch] = 0; else busy = true;   // ~ -80 dBFS: needle at rest
         if (now - peakTime[ch] < PEAK_HOLD_MS + PEAK_FADE_MS + 100) busy = true;
     }
+    updateHold(now);
+    for (ch = 0; ch < 2; ch++) {
+        if (holdLv[ch] < 1e-4) holdLv[ch] = 0;
+        else if (holdMs > 0) busy = true;           // hold needle still releasing
+    }
     if (busy) mgraphics.redraw();
 }
 var ticker = new Task(tick, this);
@@ -103,7 +146,7 @@ ticker.interval = 33;
 ticker.repeat();
 
 // After every (re)compile - device load or autowatch reload - ask the patch to resend
-// REF / MODE / PEAK, otherwise the defaults above would silently disagree with the UI.
+// REF / MODE / HOLD, otherwise the defaults above would silently disagree with the UI.
 var requestState = new Task(function () { outlet(0, "bang"); }, this);
 requestState.schedule(0);
 
@@ -184,21 +227,18 @@ function drawAll(W, H) {
 }
 
 function ledLevel(ch, now) {
-    if (!peakOn) return 0;
     var dt = now - peakTime[ch];
     if (dt < PEAK_HOLD_MS) return 1;
     if (dt < PEAK_HOLD_MS + PEAK_FADE_MS) return 1 - (dt - PEAK_HOLD_MS) / PEAK_FADE_MS;
     return 0;
 }
 
-function drawHousing(x, y, w, h, hMain, tw) {
-    var g, cx = x + w / 2;
+function drawHousing(x, y, w, h) {
+    var g, hMain = h;
     var r = h * 0.11;
     // drop shadow
     mgraphics.set_source_rgba(0, 0, 0, 0.35);
-    rrect(x + 1, y + 2, w, hMain, r);
-    mgraphics.fill();
-    rrect(cx - tw / 2 + 1, y + h * 0.55 + 2, tw, h * 0.45 - 1, r * 0.6);
+    rrect(x + 1, y + 2, w, hMain - 1, r);
     mgraphics.fill();
 
     g = mgraphics.pattern_create_linear(0, y, 0, y + h);
@@ -206,9 +246,7 @@ function drawHousing(x, y, w, h, hMain, tw) {
     g.add_color_stop_rgba(0.5, 0.11, 0.11, 0.11, 1);
     g.add_color_stop_rgba(1, 0.06, 0.06, 0.06, 1);
     mgraphics.set_source(g);
-    rrect(x, y, w, hMain, r);
-    mgraphics.fill();
-    rrect(cx - tw / 2, y + h * 0.55, tw, h * 0.45, r * 0.6);
+    rrect(x, y, w, hMain - 1, r);
     mgraphics.fill();
 
     // raised lip highlight
@@ -361,13 +399,12 @@ function drawLed(x, y, r, lvl) {
 }
 
 function drawMeter(x, y, w, h, ch, now) {
-    var hMain = h * 0.86;
-    var tw = w * 0.30;
-    drawHousing(x, y, w, h, hMain, tw);
+    var hMain = h - 1;
+    drawHousing(x, y, w, h);
 
     var b = h * 0.075;
     var fx = x + b, fy = y + b, fw = w - 2 * b, fh = hMain - 2 * b;
-    var u = fh;
+    var u = Math.min(fh, fw / 2.1);  // scale size: limited by the face width so the scale fits
     var cx = fx + fw / 2;
     var cy = fy + fh;               // needle pivot at the bottom edge of the face
     drawFace(fx, fy, fw, fh);
@@ -399,22 +436,29 @@ function drawMeter(x, y, w, h, ch, now) {
     drawLed(fx + fw - u * 0.10, cy - u * 0.31, u * 0.035, ledLevel(ch, now));
 
     // needle (shadow first)
-    var ratio = level[ch] * Math.SQRT2 / Math.pow(10, refDb / 20);
-    var pn = Math.max(0, Math.min(1.05, ratio / MAX_RATIO));
+    var refLin = Math.pow(10, refDb / 20);
+    var pn = Math.max(0, Math.min(1.05, level[ch] * Math.SQRT2 / refLin / MAX_RATIO));
     var tip = S.pt(0.07, pn);
     mgraphics.set_line_cap("round");
+
+    // max-hold needle: thin red, under the main needle
+    if (holdMs !== 0 && holdLv[ch] > 0) {
+        var ph = Math.max(0, Math.min(1.05, holdLv[ch] * Math.SQRT2 / refLin / MAX_RATIO));
+        src(C_RED, 0.9);
+        seg([cx, cy], S.pt(0.07, ph), Math.max(1, u * 0.010));
+    }
     mgraphics.set_source_rgba(0.35, 0.18, 0.02, 0.22);
     seg([cx + u * 0.03, cy], [tip[0] + u * 0.04, tip[1] + u * 0.03], Math.max(1.2, u * 0.018));
     mgraphics.set_source_rgba(0.04, 0.04, 0.04, 1);
     seg([cx, cy], tip, Math.max(1, u * 0.013));
     mgraphics.set_line_cap("butt");
 
-    // glass pivot dome
+    // pivot dome
     var dr = u * 0.20, g;
     g = mgraphics.pattern_create_radial(cx - dr * 0.25, cy - dr * 0.6, 0, cx, cy, dr);
-    g.add_color_stop_rgba(0, 0.86, 0.86, 0.82, 1);
-    g.add_color_stop_rgba(0.6, 0.50, 0.50, 0.47, 1);
-    g.add_color_stop_rgba(1, 0.20, 0.20, 0.19, 1);
+    g.add_color_stop_rgba(0, 0.30, 0.30, 0.30, 1);   // black dome with a faint sheen
+    g.add_color_stop_rgba(0.6, 0.09, 0.09, 0.09, 1);
+    g.add_color_stop_rgba(1, 0.03, 0.03, 0.03, 1);
     mgraphics.set_source(g);
     mgraphics.arc(cx, cy, dr, Math.PI, 0);
     mgraphics.close_path();
@@ -431,16 +475,4 @@ function drawMeter(x, y, w, h, ch, now) {
     mgraphics.set_source(g);
     rrect(fx, fy, fw, fh * 0.45, u * 0.07);
     mgraphics.fill();
-
-    // screw in the bottom tab
-    var sy = y + hMain + (h - hMain) * 0.35, sr = Math.max(3, h * 0.055);
-    g = mgraphics.pattern_create_radial(cx - sr * 0.3, sy - sr * 0.3, 0, cx, sy, sr);
-    g.add_color_stop_rgba(0, 0.32, 0.32, 0.32, 1);
-    g.add_color_stop_rgba(1, 0.05, 0.05, 0.05, 1);
-    mgraphics.set_source(g);
-    circle(cx, sy, sr);
-    mgraphics.fill();
-    mgraphics.set_source_rgba(0.55, 0.55, 0.55, 0.9);
-    seg([cx - sr * 0.55, sy], [cx + sr * 0.55, sy], Math.max(1, sr * 0.22));
-    seg([cx, sy - sr * 0.55], [cx, sy + sr * 0.55], Math.max(1, sr * 0.22));
 }

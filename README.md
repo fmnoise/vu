@@ -4,7 +4,7 @@
 
 A stereo, vintage-style VU meter for Ableton Live, built with Max for Live.
 It shows two backlit analog meters with real VU needle movement, a selectable
-reference level, a Mid/Side mode and a digital peak indicator.
+reference level, a Mid/Side mode, a max-hold needle and a digital peak indicator.
 
 Audio passes through the device unchanged.
 
@@ -25,7 +25,7 @@ toolbar and save.
 |---|---|---|
 | **REF** | -18 / -14 / -12 / -8 / -4 / 0 dBFS | Level that reads 0 VU: a sine wave peaking at this level puts the needle on 0. Use -18 for tracks and buses, -14…-12 for the master bus, -8…0 for loud, limited material. |
 | **MODE** | L/R, M/S | L/R shows left and right. M/S shows Mid = (L+R)/2 and Side = (L−R)/2; a mono signal reads the same on M as on L/R and nothing on S. |
-| **PEAK** | On, Off | Enables the peak LEDs. |
+| **HOLD** | Off / 1 s / 3 s / 10 s / ∞ | Shows a thin red needle at the highest VU reading. After the hold time it falls back to the current level; with ∞ it stays until you click a meter. Clicking a meter, or switching MODE, resets it. |
 
 ## How it measures
 
@@ -33,7 +33,8 @@ toolbar and save.
   scaled to read RMS on a sine wave. Its ballistics come from two 45 ms one-pole
   filters in series, which reach 99 % of a step in about 300 ms. On music it follows
   RMS closely.
-- **Peak LED:** lights when a sample peak reaches -1 dBFS, holds for about a second
+- **Hold needle:** follows the same VU reading as the main needle (not sample peaks).
+- **Peak LED:** always active; lights when a sample peak reaches -1 dBFS, holds for about a second
   and fades out. Peaks are always detected on the real L/R signal, so the LED catches
   digital overs in both modes; in M/S mode both LEDs light together. These are sample
   peaks, not inter-sample (true) peaks.
@@ -50,8 +51,8 @@ python3 build_amxd.py
 - `build_amxd.py` writes the Max patch (audio routing, metering, controls) and packs it
   into `VU Meter.amxd`.
 - `vu_meter.js` is the `jsui` script that draws the meters. The list of REF values
-  lives in `REFS` in this file; the build script reads it to create the REF menu, so
-  change it there and rebuild.
+  lives in `REFS` and the hold times in `HOLD_MS` in this file; the build script reads
+  them to create the REF and HOLD menus, so change them there and rebuild.
 
 If Live keeps showing an old version of the display after you edit `vu_meter.js`, check
 `~/Documents/Max 9/Max for Live Devices/VU Meter Project/` for a stale copy: Max
