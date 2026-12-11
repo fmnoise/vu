@@ -1,4 +1,4 @@
-<img width="534" height="226" alt="image" src="https://github.com/user-attachments/assets/a386d0f0-a330-4dbf-84ba-b8fa9b88f9ca" />
+<img width="537" height="223" alt="image" src="https://github.com/user-attachments/assets/b0896b62-4b2d-4616-ab18-4c445672de14" />
 
 # VU Meter
 
