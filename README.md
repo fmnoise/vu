@@ -1,11 +1,11 @@
-<img width="537" height="223" alt="image" src="https://github.com/user-attachments/assets/b0896b62-4b2d-4616-ab18-4c445672de14" />
+<img width="522" height="196" alt="image" src="https://github.com/user-attachments/assets/d08d1590-9bfc-417f-864a-acab737165b9" />
+<img width="522" height="196" alt="image" src="https://github.com/user-attachments/assets/e0e79fe1-e2ff-4ead-8ab6-aae9d4606182" />
 
 # VU Meter
 
 A stereo VU meter for Ableton Live, built with Max for Live.
 It has real VU ballistics, a selectable reference level, a Mid/Side mode, a max-hold
-indicator and a digital peak indicator, and two looks: needle dials (**Paper**) or
-horizontal segment bars (**Strip**).
+indicator and a digital peak indicator, and two looks: needle dials or horizontal segment bars (**Strip**).
 
 Audio passes through the device unchanged.
 
