@@ -1,3 +1,5 @@
+[![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/banner2-direct.svg)](https://vshymanskyy.github.io/StandWithUkraine/)
+
 # VU Meter
 
 <img width="522" height="196" alt="image" src="https://github.com/user-attachments/assets/d08d1590-9bfc-417f-864a-acab737165b9" />
