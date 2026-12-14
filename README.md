@@ -27,7 +27,7 @@ toolbar and save.
 | **REF** | -18 / -14 / -12 / -8 / -4 / 0 dBFS | Level that reads 0 VU: a sine wave peaking at this level puts the needle on 0. Use -18 for tracks and buses, -14…-12 for the master bus, -8…0 for loud, limited material. |
 | **MODE** | L/R, M/S | L/R shows left and right. M/S shows Mid = (L+R)/2 and Side = (L−R)/2; a mono signal reads the same on M as on L/R and nothing on S. |
 | **HOLD** | Off / 1 s / 3 s / 10 s / ∞ | Marks the highest VU reading with a thin orange needle (Paper) or marker (Strip). After the hold time it falls back to the current level; with ∞ it stays until you click a meter. Clicking a meter, or switching MODE, resets it. |
-| **STRIP** | Off / On | Off: two needle dials (Paper). On: two horizontal bars on a dB-linear scale from -20 to +3 VU, with a numeric readout. Both use the same measurement. |
+| **STRIP** | Off / On | Off: two needle dials. On: two horizontal bars on a dB-linear scale from -20 to +3 VU, with a numeric readout. Both use the same measurement. |
 
 ## How it measures
 
