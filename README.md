@@ -23,12 +23,12 @@ toolbar and save.
 
 ## Controls
 
-| Control   | Values                             | What it does                                                                                                                                                                          |
-|-----------|------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **REF**   | -18 / -14 / -12 / -8 / -4 / 0 dBFS | Level that reads 0 VU: a sine wave peaking at this level puts the needle on 0                                                                                                         |
-| **MODE**  | L/R, M/S                           | L/R shows left and right. M/S shows Mid = (L+R)/2 and Side = (L−R)/2                                                                                                                  |
-| **HOLD**  | Off / 1 s / 3 s / 10 s / ∞         | Marks the highest VU reading with a thin red needle or marker (Strip), after the hold time it falls back to the current level, with ∞ it stays until you click a meter or switch MODE |
-| **STRIP** | Off / On                           | **Off**: two needle dials, **On**: two horizontal bars on a dB-linear scale from -20 to +3 VU, with a numeric readout                                                                 |
+| Control   | Values                             | What it does                                                                                                                                                                                  |
+|-----------|------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **REF**   | -18 / -14 / -12 / -8 / -4 / 0 dBFS | Level that reads 0 VU: a sine wave peaking at this level puts the needle on 0                                                                                                                 |
+| **MODE**  | L/R, M/S                           | **L/R** shows left/right, **M/S** shows mid/side                                                                                                                                              |
+| **HOLD**  | Off / 1 s / 3 s / 10 s / ∞         | Marks the highest VU reading with a thin red needle or marker (Strip), after the hold time it falls back to the current level, with **∞** it stays until you click a meter or switch **MODE** |
+| **STRIP** | Off / On                           | **Off**: two needle dials, **On**: two horizontal bars on a dB-linear scale from -20 to +3 VU, with a numeric readout                                                                         |
 
 ## How it measures
 
