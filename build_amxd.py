@@ -6,6 +6,7 @@ Signal flow per channel:
   (two cascaded 45 ms one-poles = critically damped needle, ~300 ms to 99 %,
    average-responding and scaled to read RMS on a sine, like a real VU meter)
   plugin~ -> peakamp~ 16 -> jsui (peak LED, always on the real L/R signal)
+STRIP toggle: off = Paper (needle dials), on = Strip (horizontal bars), drawn by the same jsui.
 HOLD menu: max-hold needle off / hold time / infinite; click a meter to reset it.
 M/S mode: M = (L + R) / 2, S = (L - R) / 2, chosen by the MODE tab.
 Audio is passed through untouched.
@@ -34,12 +35,20 @@ def js_int_list(name):
     return [int(v) for v in m.group(1).split(",")]
 
 
+def js_str_list(name):
+    m = re.search(r"var " + name + r" = \[([^\]]*)\];", _JS)
+    if not m:
+        raise SystemExit(f"cannot find 'var {name} = [...]' in {JS_NAME}")
+    return re.findall(r'"([^"]*)"', m.group(1))
+
+
 def hold_label(ms):
     return "Off" if ms == 0 else ("\u221e" if ms < 0 else f"{ms / 1000:g} s")
 
 
 REFS = js_int_list("REFS")
 HOLDS = js_int_list("HOLD_MS")
+VIEWS = js_str_list("VIEWS")
 
 DEVICE_W = 440
 JSUI_H = 136
@@ -69,12 +78,13 @@ def rgba(hexstr, a=1.0):
     return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [a]
 
 
-BG = rgba("#4a4a4d")  # same gray as C_BG in vu_meter.js
-BTN_OFF = rgba("#333335")
-BTN_ON = rgba("#ffae5c")
-TXT = rgba("#d8d8d8")
-TXT_ON = rgba("#1a1a1a")
-LABEL = rgba("#cfcfcf")
+BG = rgba("#e8e6e1")  # same as C_BG in vu_meter.js
+BTN_OFF = rgba("#dcd9d1")
+BTN_ON = rgba("#1d1d1d")
+TXT = rgba("#2a2a2a")
+TXT_ON = rgba("#f8f7f3")
+LABEL = rgba("#55524b")
+ACCENT = rgba("#ff5a1f")
 
 # ---- background + display
 box("obj-bg", "panel", [700, 20, 120, 40],
@@ -146,7 +156,7 @@ def tab(id_, name, items, initial, prect, rect):
         fontname="Arial Bold", fontsize=11.0,
         bgcolor=BTN_OFF, bgoncolor=BTN_ON, activebgcolor=BTN_OFF, activebgoncolor=BTN_ON,
         textcolor=TXT, textoncolor=TXT_ON, activetextcolor=TXT, activetextoncolor=TXT_ON,
-        bordercolor=BTN_OFF, focusbordercolor=BTN_ON,
+        bordercolor=BTN_OFF, focusbordercolor=ACCENT,
         saved_attribute_attributes={"valueof": {
             "parameter_enum": items,
             "parameter_initial": [initial],
@@ -159,16 +169,38 @@ def tab(id_, name, items, initial, prect, rect):
         }})
 
 
+def toggle(id_, name, text, items, prect, rect):
+    box(id_, "live.text", rect,
+        varname=name, presentation=1, presentation_rect=prect,
+        mode=1, text=text, texton=text,
+        numinlets=1, numoutlets=2, outlettype=["", ""],
+        parameter_enable=1,
+        fontname="Arial Bold", fontsize=11.0,
+        bgcolor=BTN_OFF, bgoncolor=BTN_ON, activebgcolor=BTN_OFF, activebgoncolor=BTN_ON,
+        textcolor=TXT, textoncolor=TXT_ON, activetextcolor=TXT, activetextoncolor=TXT_ON,
+        bordercolor=BTN_OFF, focusbordercolor=ACCENT,
+        saved_attribute_attributes={"valueof": {
+            "parameter_enum": items,
+            "parameter_initial": [0],
+            "parameter_initial_enable": 1,
+            "parameter_longname": name,
+            "parameter_shortname": name,
+            "parameter_mmax": 1,
+            "parameter_type": 2,
+            "parameter_unitstyle": 9,
+        }})
+
+
 def menu(id_, name, items, initial, prect, rect):
     box(id_, "live.menu", rect,
         varname=name, presentation=1, presentation_rect=prect,
         numinlets=1, numoutlets=3, outlettype=["", "", "float"],
         parameter_enable=1,
         fontname="Arial Bold", fontsize=11.0,
-        # Live draws the open popup list with activebgcolor, so keep it dark
+        # Live draws the open popup list with activebgcolor: keep it the plain button colour
         bgcolor=BTN_OFF, activebgcolor=BTN_OFF,
         textcolor=TXT, activetextcolor=TXT,
-        tricolor=BTN_ON, activetricolor=BTN_ON,
+        tricolor=ACCENT, activetricolor=ACCENT,
         saved_attribute_attributes={"valueof": {
             "parameter_enum": items,
             "parameter_initial": [initial],
@@ -185,11 +217,13 @@ label("obj-lref", "REF", [8, BY + 2, 30, 18], [580, 330, 40, 18])
 menu("obj-ref", "Ref", [f"{r} dBFS" for r in REFS], 0,
      # live.menu is always 15 px tall: centre it on the 20 px tabs
      [38, BY + 3, 82, 15], [580, 360, 90, 15])
-label("obj-lhold", "HOLD", [134, BY + 2, 38, 18], [580, 400, 40, 18])
+label("obj-lhold", "HOLD", [132, BY + 2, 36, 18], [580, 400, 40, 18])
 menu("obj-hold", "Hold", [hold_label(ms) for ms in HOLDS], 0,
-     [172, BY + 3, 62, 15], [580, 430, 70, 15])
-label("obj-lmode", "MODE", [252, BY + 2, 42, 18], [800, 330, 40, 18])
-tab("obj-mode", "Mode", ["L/R", "M/S"], 0, [294, BY, 138, 20], [800, 360, 100, 20])
+     [168, BY + 3, 62, 15], [580, 430, 70, 15])
+label("obj-lmode", "MODE", [244, BY + 2, 40, 18], [800, 330, 40, 18])
+tab("obj-mode", "Mode", ["L/R", "M/S"], 0, [284, BY, 76, 20], [800, 360, 100, 20])
+# STRIP toggle: index into VIEWS (0 = Paper, 1 = Strip)
+toggle("obj-view", "View", VIEWS[1].upper(), VIEWS, [372, BY, 60, 20], [960, 360, 60, 20])
 
 # MODE: index 0/1 -> selector~ input 1/2, and tell the display
 obj("obj-mode1", "+ 1", [800, 390, 40, 22], 2, ["int"])
@@ -200,6 +234,14 @@ wire("obj-mode1", 0, "obj-sel1", 0)
 wire("obj-mode", 0, "obj-pmode", 0)
 wire("obj-pmode", 0, "obj-jsui", 0)
 
+# live.text in toggle mode may flip on bang, so the state request goes to an [i] that
+# remembers the last value instead of to the toggle itself
+obj("obj-viewi", "i", [960, 390, 30, 22], 2, ["int"])
+obj("obj-pview", "prepend view", [960, 420, 80, 22], 1, [""])
+wire("obj-view", 0, "obj-viewi", 0)
+wire("obj-viewi", 0, "obj-pview", 0)
+wire("obj-pview", 0, "obj-jsui", 0)
+
 obj("obj-pref", "prepend ref", [580, 390, 80, 22], 1, [""])
 obj("obj-phold", "prepend hold", [580, 455, 80, 22], 1, [""])
 wire("obj-ref", 0, "obj-pref", 0)
@@ -209,7 +251,7 @@ wire("obj-phold", 0, "obj-jsui", 0)
 
 # jsui asks for the current parameter values after every (re)load: bang makes each
 # live.* object output its value again
-for target in ("obj-ref", "obj-mode", "obj-hold"):
+for target in ("obj-ref", "obj-mode", "obj-hold", "obj-viewi"):
     wire("obj-jsui", 0, target, 0)
 
 patcher = {"patcher": {
@@ -217,7 +259,7 @@ patcher = {"patcher": {
     "appversion": {"major": 8, "minor": 6, "revision": 0,
                    "architecture": "x64", "modernui": 1},
     "classnamespace": "box",
-    "rect": [100.0, 100.0, 900.0, 760.0],
+    "rect": [100.0, 100.0, 1100.0, 760.0],
     "openrect": [0.0, 0.0, 0.0, 169.0],
     "bglocked": 0,
     "openinpresentation": 1,
@@ -234,7 +276,7 @@ patcher = {"patcher": {
     "enablehscroll": 1,
     "enablevscroll": 1,
     "devicewidth": float(DEVICE_W),
-    "description": "Stereo analog-style VU meter",
+    "description": "Stereo VU meter: needle dials or horizontal bars",
     "digest": "",
     "tags": "",
     "style": "",
