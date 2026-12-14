@@ -3,7 +3,8 @@
 <img width="522" height="196" alt="image" src="https://github.com/user-attachments/assets/d08d1590-9bfc-417f-864a-acab737165b9" />
 <img width="522" height="196" alt="image" src="https://github.com/user-attachments/assets/e0e79fe1-e2ff-4ead-8ab6-aae9d4606182" />
 
-<br>
+<br />
+<br />
 
 A stereo VU meter for Ableton Live, built with Max for Live.
 It has real VU ballistics, a selectable reference level, a Mid/Side mode, a max-hold
